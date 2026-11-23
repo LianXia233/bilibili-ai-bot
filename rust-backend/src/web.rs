@@ -268,12 +268,25 @@ fn sanitize_config(cfg: &Config) -> Value {
     if let Some(obj) = cfg.raw.as_object() {
         for (k, v) in obj {
             if let Some(s) = v.as_str() {
-                if (k.contains("KEY") || k.contains("TOKEN") || k.contains("SESSDATA") || k.contains("JCT"))
-                    && s.chars().count() > 10
-                {
-                    let head: String = s.chars().take(6).collect();
-                    let tail: String = s.chars().rev().take(4).collect::<String>().chars().rev().collect();
-                    safe.insert(k.clone(), json!(format!("{head}***{tail}")));
+                // 覆盖口令 / 密钥 / 令牌等敏感键。CHAT_PASSWORD 曾因不含 KEY/TOKEN 关键词
+                // 而在「脱敏版」配置接口中明文回显面板口令，这里补齐。
+                let sensitive = k.contains("KEY")
+                    || k.contains("TOKEN")
+                    || k.contains("SESSDATA")
+                    || k.contains("JCT")
+                    || k.contains("PASSWORD")
+                    || k.contains("PWD")
+                    || k.contains("SECRET");
+                if sensitive && !s.is_empty() {
+                    // 短值若按「前 6 + 后 4」拼接会几乎还原出原文，一律整串打码
+                    let masked = if s.chars().count() <= 10 {
+                        "********".to_string()
+                    } else {
+                        let head: String = s.chars().take(6).collect();
+                        let tail: String = s.chars().rev().take(4).collect::<String>().chars().rev().collect();
+                        format!("{head}***{tail}")
+                    };
+                    safe.insert(k.clone(), json!(masked));
                     continue;
                 }
             }
@@ -364,9 +377,30 @@ async fn api_qr_login_poll(State(ctx): State<Arc<WebCtx>>, Json(body): Json<Valu
 }
 
 // ---------- 聊天 ----------
+/// 校验聊天图片文件名：只接受纯 basename，拒绝路径分隔符与 `..`。
+/// `PathBuf::join` 遇到绝对路径会丢弃基目录，若不校验可读取服务器上任意文件并外发给 LLM。
+fn safe_image_name(name: &str) -> bool {
+    if name.is_empty() || name.len() > 255 {
+        return false;
+    }
+    if name.contains('/') || name.contains('\\') || name.contains("..") || name.contains('\0') {
+        return false;
+    }
+    // 仅允许常见图片扩展名
+    let lower = name.to_ascii_lowercase();
+    [".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"].iter().any(|ext| lower.ends_with(ext))
+}
+
 async fn api_chat(State(ctx): State<Arc<WebCtx>>, Json(body): Json<Value>) -> Response {
     let user_msg = body.get("message").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
     let image_filename = body.get("image").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    // 只接受纯文件名，拒绝绝对路径 / ../ / 空字节，防止读取任意文件外发给 LLM
+    let image_filename = if image_filename.is_empty() || safe_image_name(&image_filename) {
+        image_filename
+    } else {
+        tracing::warn!("拒绝非法图片文件名，降级为纯文本: {}", image_filename.chars().take(60).collect::<String>());
+        String::new()
+    };
     let truncate_text = body.get("truncate_text").and_then(|v| v.as_str()).unwrap_or("").to_string();
     if user_msg.is_empty() && image_filename.is_empty() {
         return json_resp(StatusCode::BAD_REQUEST, json!({"error": "空消息"}));
@@ -1157,7 +1191,7 @@ async fn generate_chat_reply(ctx: &WebCtx, user_msg: &str, image_filename: &str,
         let content = m.get("content").and_then(|c| c.as_str()).unwrap_or("");
         llm_messages.push(json!({"role": role, "content": content}));
     }
-    if !image_filename.is_empty() {
+    if !image_filename.is_empty() && safe_image_name(image_filename) {
         let img_path = ctx.path("images").join(image_filename);
         if let Ok(bytes) = std::fs::read(&img_path) {
             let mime = image_mime(image_filename);

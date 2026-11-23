@@ -667,12 +667,15 @@ mod tests {
 
     #[test]
     fn recent_sent_echo_dedup() {
-        let unique = format!("/tmp/recent_sent_test_rs_{}", std::process::id());
-        let _ = std::fs::remove_file(format!("{unique}/private_message_state.json"));
+        let unique = std::env::temp_dir().join(format!("recent_sent_test_rs_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&unique);
-        let cfg = Arc::new(RwLock::new(Config::load(PathBuf::from(format!("{unique}/cfg.json"))).unwrap_or_else(|_| Config { file: PathBuf::from(format!("{unique}/cfg.json")), raw: json!({}) })));
-        let client = PrivateMessageClient::new(cfg, &unique);
-        let mid = "3461581698501262";
+        let cfg_path = unique.join("cfg.json");
+        let cfg = Arc::new(RwLock::new(Config::load(cfg_path.clone()).unwrap_or_else(|_| Config {
+            file: cfg_path.clone(),
+            raw: json!({}),
+        })));
+        let client = PrivateMessageClient::new(cfg, unique.to_string_lossy().as_ref());
+        let mid = "test_mid_0001";
 
         // 未记录 → 不命中
         assert!(!client.is_recent_sent(mid, "喵，你好"));

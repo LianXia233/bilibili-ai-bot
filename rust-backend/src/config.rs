@@ -60,7 +60,9 @@ pub fn defaults() -> HashMap<&'static str, Value> {
     set("ENABLE_AFFECTION", json!(true));
     set("ENABLE_PRIVATE_MESSAGES", json!(false));
     set("PRIVATE_MESSAGE_AUTO_REPLY", json!(true));
-    set("PRIVATE_MESSAGE_AUTO_BLOCK", json!(true));
+    // 安全默认：自动拉黑是真实账号操作，默认关闭，仅隔离并生成建议由人工确认。
+    // 与 README / config.example.json / CHANGELOG 的「默认关」保持一致。
+    set("PRIVATE_MESSAGE_AUTO_BLOCK", json!(false));
     // 评论 / @ 回复独立开关（默认关闭：评论与 @ 自动回复停止，仅私信按 ENABLE_PRIVATE_MESSAGES 独立运行；WebUI「系统设置 → 功能开关」可随时开启）
     set("ENABLE_COMMENT_AUTO_REPLY", json!(false));
     set("ENABLE_AT_AUTO_REPLY", json!(false));

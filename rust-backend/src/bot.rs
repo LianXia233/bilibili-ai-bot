@@ -585,6 +585,12 @@ impl Bot {
             }
 
             tokio::time::sleep(poll_interval).await;
+
+            // Web 面板与主循环是两个独立实例：面板写 memory.json / affection.json 后，
+            // 主循环若继续用启动时快照，下一轮 save 会把面板的清空/改动覆盖回去（数据复活）。
+            // 每轮末尾从磁盘刷新这两份副本，面板修改在下一轮生效。save_json 为原子写，读到的必是完整文件。
+            memory = self.memory.load();
+            affection = self.personality.load_affection();
         }
     }
 

@@ -35,11 +35,14 @@ async fn sign_wbi(bot: &Bot, params: &mut Vec<(String, String)>) {
     if ik.is_empty() || sk.is_empty() {
         return;
     }
-    let mixin: String = (ik + &sk)
-        .chars()
-        .enumerate()
-        .filter_map(|(i, c)| WBI_MIXIN_TAB.get(i).map(|_| c))
+    // 正确算法：按 mixin 置换表的下标依次取字符，取满 32 位。
+    // 原实现用 WBI_MIXIN_TAB.get(i) 仅判断 i 是否越界，等于原样截取前 32 字符，
+    // 生成的 w_rid 无效，导致「抓取关注 UP 主最新视频」被 B 站 -403 拒绝。
+    let raw = ik + &sk;
+    let mixin: String = WBI_MIXIN_TAB
+        .iter()
         .take(32)
+        .filter_map(|&i| raw.chars().nth(i))
         .collect();
     let wts = crate::util::now_unix();
     params.push(("wts".into(), wts.to_string()));

@@ -318,9 +318,13 @@ user_facts：只提取用户明确说过的事实信息，不要瞎猜。没有�
                 let summary = result.get("summary").and_then(|v| v.as_str()).unwrap_or("").to_string();
                 let tags: Vec<String> = result.get("tags").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect()).unwrap_or_default();
                 let user_facts: Vec<String> = result.get("user_facts").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect()).unwrap_or_default();
-                if !summary.is_empty() {
-                    self.update_user_profile(user_id, Some(&summary), Some(user_facts), Some(tags))?;
+                // 只有拿到非空总结才允许删除旧记忆：模型偶尔返回非空但清洗后为空的文本，
+                // 原先会删光旧记忆却写入一条空摘要，造成不可逆的信息丢失。
+                if summary.trim().is_empty() {
+                    tracing::warn!("记忆压缩返回空总结，跳过本次压缩以保留原始记录");
+                    return Ok(());
                 }
+                self.update_user_profile(user_id, Some(&summary), Some(user_facts), Some(tags))?;
                 let now = now_str();
                 let compressed = MemoryDoc {
                     rpid: format!("compressed_{}", crate::util::now_unix()),
@@ -751,7 +755,6 @@ pub fn clear_temp_memory(base_dir: &str, keep_days: i64, tag: &str) -> (bool, St
 mod tests {
     use super::*;
     use crate::config::Config;
-    use std::path::PathBuf;
 
     fn test_mgr(tmp: &std::path::Path) -> (MemoryStore, Arc<RwLock<Config>>) {
         let cfg = Config::load(tmp.join("config.json")).unwrap();

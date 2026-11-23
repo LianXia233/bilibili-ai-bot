@@ -20,6 +20,8 @@
 
 | 日期 | 类型 | 标题 | 影响面 |
 |------|------|------|--------|
+| 2026-11-23 | `fix(security)` | 代码审查与安全加固：修复聊天图片路径穿越（绝对路径 / `..` 可读任意文件外发 LLM）、脱敏接口遗漏 `CHAT_PASSWORD` 且短密钥可还原、面板自动拉黑默认值与文档矛盾（true→false）；WBI 签名 mixin 算法纠错（关注 UP 抓取恢复）；记忆压缩空总结不再删除原始记录；主循环每轮刷新 memory/affection 消除面板清空后数据复活；移除 main.rs 中 Unix 专用 PATH 注入；测试临时目录改用 `std::env::temp_dir()` | 安全加固 / 故障修复 |
+| 2026-11-23 | `docs` | 修正口令优先级文档（实际为环境变量 > config.json > 默认值）、清理 FIXES.md 中遗留的 Python/Jinja 部署说明 | 文档同步 |
 | 2026-11-17 | `feat(persona)` | 人格新增全局示例对话 `begin_dialogs`（参考 AstrBot）：用户 / 助手成对保存并校验，面板可编辑；注入在该用户会话之前，只示范语气、不写入任何会话 | 功能新增 |
 | 2026-11-17 | `feat(bot)` | 多用户会话隔离 + 全局人设最高优先级注入：按 B 站 mid 建立 / 读取 / 清理独立会话；人设全局唯一、对所有用户一致且优先于长期规则与用户会话（安全底线除外） | 功能新增 |
 | 2026-09-16 | `feat(panel)` | WebUI 新增「模型调用统计」：按具体模型聚合调用次数 / 输入输出 token / 成本 / 占比（修复 log_cost 把模型名记成来源名的旧 bug）；全站响应头 no-store 强制浏览器每次拉取最新页面，忽略缓存 | 功能新增 |
@@ -1033,7 +1035,7 @@ items=3 ✓、config/raw keys=['config'] ✓、无 Cookie 仍 401 ✓）；浏�
 
 - 面板与 Bot 分别跑在两个 systemd 服务下，日志走 `logrotate`（daily / 7 份 / `copytruncate`）
 - 面板保持本机 `5000` 明文监听，由内网穿透隧道在边缘终止 TLS，浏览器侧即获得安全上下文，前端口令密封因此可用
-- 面板口令经 systemd `Environment=CHAT_PASSWORD=` 注入，优先级 `config.json` > 环境变量 > 默认值
+- 面板口令经 systemd `Environment=CHAT_PASSWORD=` 注入，优先级 `环境变量` > `config.json` > 默认值（与 `web.rs::auth_password` 实现一致）
 - 详细步骤见 [DEPLOY.md](DEPLOY.md)，其中地址、端口、口令一律用占位符
 
 ---

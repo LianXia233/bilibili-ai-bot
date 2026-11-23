@@ -1824,7 +1824,7 @@ reply简短自然，一般15-40字，像B站真人回复，不要写得像作文
 | 1 | `config.json` 不入库 | 已在 `.gitignore` 忽略。首次部署复制 `config.example.json` 为 `config.json` 后填入自己的密钥 |
 | 2 | 休眠参数语义 | 总开关 `ENABLE_SLEEP`（默认 `false` = 全天在线）。打开后才按 `SLEEP_START` ~ `SLEEP_END` 判定；`24 / 0` 也表示全天活跃，**不要用 `0/0`**（等于永久休眠） |
 | 3 | 行尾必须为 LF | 仓库通过 `.gitattributes` 的 `* text=auto eol=lf` 强制归一，CRLF 会导致 BusyBox `ash` / `procd` 等环境启动失败 |
-| 4 | 配置热更新 | 主循环每 5 分钟 `reload_config()`（含休眠开关），只改 `config.json` 无需重启；TPM 上限与 Token 预算是每次读盘，改完即时生效；改了 `.py` **或 `chat.html`** 必须重启服务 —— `debug=False` 下 Jinja 会缓存已编译模板，仅替换文件不生效 |
+| 4 | 配置热更新 | 主循环每 5 分钟 `reload_config()`（含休眠开关），只改 `config.json` 无需重启；TPM 上限与 Token 预算是每次读盘，改完即时生效；前端 `chat.html` 是静态文件、每次请求读盘，替换后无需重启 |
 | 5 | 密钥管理 | 密钥、Cookie、Token 一律从 `config.json` 或环境变量读取，不要硬编码进代码或注释 |
 | 6 | @ 回复时效 | `AT_REPLY_MAX_AGE`（秒，默认 3600）限制只回复「多久之内」的 @。B站消息流不读即不消且固定返回最新 N 条，**把它设得很大或关闭，重启后会对着历史 @ 一次性补发回复**；设为 0 或负数才表示不限时效 |
 | 7 | 升级后清理旧视频缓存 | `data/video_memory.json` 里若存在以 `视频《…》，UP主：…，分区：` 开头的「分析」，那是旧版视觉分析失败时拼的元信息串（不含任何内容判断）。清掉（先备份）这些条目，对应视频下次被评论时会重新分析 |

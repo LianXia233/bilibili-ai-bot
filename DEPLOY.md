@@ -102,13 +102,13 @@ chmod 600 config.json          # 内含 Cookie 与 API Key
 Environment=CHAT_PASSWORD=<强口令>
 ```
 
-口令优先级：
+口令优先级（与 `web.rs::auth_password` 实现一致）：
 
 ```
-config.json 里的 CHAT_PASSWORD  >  环境变量 CHAT_PASSWORD  >  默认值 admin()
+环境变量 CHAT_PASSWORD  >  config.json 里的 CHAT_PASSWORD  >  默认值 admin()
 ```
 
-在面板「系统设置」里改过密码后，值会落到 `config.json`，此时环境变量不再生效。
+> 环境变量优先级最高：只要设置了环境变量，面板里改的密码（写入 `config.json`）就不会生效。需要以面板改密为准时，请先移除环境变量并重启服务。
 
 > **首次部署务必确认面板没有停留在默认口令上**，可打开 `/api/auth_check` 看 `default_password` 是否为 `true`。
 

@@ -21,15 +21,6 @@ use config::Config;
 use std::sync::{Arc, RwLock};
 
 fn main() {
-    // 每个新 shell 需要 PATH；这里显式补一次
-    if let Ok(home) = std::env::var("HOME") {
-        let cargo_bin = format!("{home}/.cargo/bin");
-        let path = std::env::var("PATH").unwrap_or_default();
-        if !path.split(':').any(|p| p == cargo_bin) {
-            std::env::set_var("PATH", format!("{cargo_bin}:{path}"));
-        }
-    }
-
     let args: Vec<String> = std::env::args().collect();
     let mut base_dir = std::env::var("BOT_DIR").unwrap_or_else(|_| ".".to_string());
     let mut port: u16 = 5000;
